@@ -19,6 +19,7 @@ CLASSES_BETON_SUPPLEMENTAIRES = [
     "C35/45 TL 400",
     "C40/50 TL 400",
     "C40/50 TL 400 PM",
+    "C55/67 TL 450 FS",
 ]
 
 
@@ -598,7 +599,7 @@ def show(supabase):
                                 current_classe = selected_item.get("classe_beton") or "C25/30"
                                 # la classe déjà enregistrée est toujours proposée (elle ne change pas par erreur)
                                 classes_list = classes_beton_disponibles(
-                                    ["C25/30", "C30/37", "C35/45", "C40/50", "C45/55"], current_classe
+                                    ["C25/30", "C30/37", "C35/45", "C40/50", "C45/55","C55/67"], current_classe
                                 )
                                 idx_classe = classes_list.index(str(current_classe).strip())
                                 new_classe = st.selectbox("Classe", classes_list, index=idx_classe, key=f"edit_classe_{rec_id}")
