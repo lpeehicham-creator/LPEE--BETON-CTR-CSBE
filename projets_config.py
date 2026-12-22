@@ -154,6 +154,52 @@ def libelles_betons(projet_id=None):
     return [libelle_beton(b) for b in (get_projets().get(pid) or {}).get("betons") or []]
 
 
+# ------------------------------------------------------------------------------
+# CENTRALES À BÉTON DU CHANTIER
+# ------------------------------------------------------------------------------
+def nettoyer_centrales(brut):
+    """Liste de noms de centrales, sans vide ni doublon (casse ignorée)."""
+    if isinstance(brut, str):
+        try:
+            brut = json.loads(brut)
+        except Exception:
+            return []
+    res = []
+    for e in brut if isinstance(brut, list) else []:
+        nom = str(e or "").strip()
+        if nom and nom.upper() not in [r.upper() for r in res]:
+            res.append(nom)
+    return res
+
+
+def editeur_centrales(existantes, cle):
+    """Tableau de choix des centrales. Renvoie la liste des centrales cochées."""
+    st.markdown("**🏭 Centrales à béton du chantier**")
+    st.caption("Cochez les centrales utilisées. Pour une nouvelle centrale, "
+               "ajoutez une ligne en bas du tableau et saisissez son nom.")
+    existantes = existantes or []
+    # Propositions : centrales déjà définies sur les autres chantiers
+    connues = ["TG PREFA"]
+    for info in get_projets().values():
+        connues += info.get("centrales") or []
+    lignes = [{"utiliser": n.upper() in [e.upper() for e in existantes], "centrale": n}
+              for n in nettoyer_centrales(existantes + connues)]
+    saisie = st.data_editor(
+        lignes, key=cle, num_rows="dynamic", hide_index=True, use_container_width=True,
+        column_config={
+            "utiliser": st.column_config.CheckboxColumn("Utiliser", default=True),
+            "centrale": st.column_config.TextColumn("Centrale à béton"),
+        },
+    )
+    return nettoyer_centrales([x.get("centrale") for x in saisie if x.get("utiliser")])
+
+
+def centrales_chantier(projet_id=None):
+    """Centrales définies pour le chantier ([] si aucune)."""
+    pid = projet_id or projet_actif(st.session_state.get("user") or {})
+    return list((get_projets().get(pid) or {}).get("centrales") or [])
+
+
 # ==============================================================================
 # REGISTRE DES PROJETS (table Supabase `projets`)
 # ==============================================================================
@@ -181,6 +227,7 @@ def charger_projets(supabase, force=False):
                     "intitule": row.get("intitule") or "",
                     "signataires": nettoyer_signataires(row.get("signataires")),
                     "betons": nettoyer_betons(row.get("betons")),
+                    "centrales": nettoyer_centrales(row.get("centrales")),
                     "cree_par": row.get("cree_par"),
                 }
     except Exception:
@@ -213,7 +260,7 @@ def _slug_projet(nom):
     return s[:40]
 
 
-def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", signataires=None, ref_pv="", type_labo="", num_reception_depart=None, logo=None, betons=None):
+def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", signataires=None, ref_pv="", type_labo="", num_reception_depart=None, logo=None, betons=None, centrales=None):
     """Crée un chantier. Retourne (True, projet_id) ou (False, message).
     Réservé aux rôles admin / responsable_chantier (vérifié ici, pas
     seulement dans l'interface)."""
@@ -259,6 +306,8 @@ def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", s
         ligne["signataires"] = signataires
         if betons:  # colonne `betons` (jsonb)
             ligne["betons"] = betons
+        if nettoyer_centrales(centrales):  # colonne `centrales` (jsonb)
+            ligne["centrales"] = nettoyer_centrales(centrales)
         if intitule:  # colonne facultative : n'est envoyée que si renseignée
             ligne["intitule"] = intitule
         if ref_pv:  # colonne facultative `ref_pv` (préfixe du « RE N° » des PV)
@@ -608,6 +657,9 @@ def peut_supprimer_projet(user_info, projet_id):
 
 def _msg_erreur_projets(e):
     txt = str(e)
+    if "centrales" in txt:
+        return ("Colonne manquante dans la table `projets` : exécutez le script "
+                f"ajout_centrales_projets.sql dans Supabase. ({txt})")
     if "betons" in txt:
         return ("Colonne manquante dans la table `projets` : exécutez le script "
                 f"ajout_betons_projets.sql dans Supabase. ({txt})")
@@ -622,7 +674,7 @@ def _projet_en_base(supabase, projet_id):
     return bool(res.data)
 
 
-def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", signataires=None, ref_pv=None, type_labo=None, num_reception_depart=None, logo=None, supprimer_logo=False, betons=None):
+def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", signataires=None, ref_pv=None, type_labo=None, num_reception_depart=None, logo=None, supprimer_logo=False, betons=None, centrales=None):
     """Modifie nom, client et N° de dossier. L'identifiant ne change jamais
     (les données y sont rattachées). Retourne (ok, message)."""
     user = st.session_state.get("user") or {}
@@ -656,6 +708,10 @@ def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", 
         if betons is not None and betons != (
                 (get_projets().get(projet_id) or {}).get("betons") or []):
             valeurs["betons"] = betons or None
+        if centrales is not None:  # None = inchangé
+            centrales = nettoyer_centrales(centrales)
+            if centrales != ((get_projets().get(projet_id) or {}).get("centrales") or []):
+                valeurs["centrales"] = centrales or None
         if ref_pv is not None:
             ref_pv = (ref_pv or "").strip()
             if ref_pv != ((get_projets().get(projet_id) or {}).get("ref_pv") or ""):
