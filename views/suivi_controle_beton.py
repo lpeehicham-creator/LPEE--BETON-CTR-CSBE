@@ -1142,9 +1142,13 @@ def _etat_validation_lot(eprouvettes):
     return {"statut_pv": None}
 
 
+# Seuls ces rôles (et l'administrateur) accèdent à la phase « Validation & Consultation des PVs ».
+ROLES_VALIDATION_PV = ("responsable_chantier", "responsable_dossier", "chef_laboratoire", "admin")
+
+
 def afficher_module_validation_admin(supabase, est_admin=False, peut_valider=False):
     """Affiche le module d'approbation administrative et de signature des PVs.
-    peut_valider : responsables de chantier (can_edit) et admin : validation, signature
+    peut_valider : rôles de ROLES_VALIDATION_PV : validation, signature
     et modification des forces d'écrasement (y compris sur PV déjà validé)."""
     peut_valider = bool(peut_valider or est_admin)
     utilisateur_corr = str(st.session_state.get("username") or (st.session_state.get("user") or {}).get("username") or "utilisateur")
@@ -1158,7 +1162,7 @@ def afficher_module_validation_admin(supabase, est_admin=False, peut_valider=Fal
     if est_admin:
         st.info("💡 **Espace Administrateur BAALLAL** : vérifiez la conformité des écrasements et validez/signalez officiellement les PVs.")
     elif peut_valider:
-        st.info("✅ **Responsable de chantier** : vous pouvez valider, rejeter et signer les PVs.")
+        st.info("✅ Vous pouvez valider, rejeter et signer les PVs.")
     else:
         st.info("👁️ **Mode consultation** : la validation officielle, le rejet et la signature des PVs sont réservés aux responsables de chantier (droit `can_edit`) et à l'administrateur.")
 
@@ -2982,7 +2986,13 @@ def show(supabase):
     # =========================================================
     elif onglet_courant == OPTIONS_ONGLETS[3]:
         est_admin_pv = is_baallal_admin
-        afficher_module_validation_admin(supabase, est_admin=est_admin_pv, peut_valider=bool(can_edit))
+        # Le droit « modification » (can_edit) ne suffit pas : seul le rôle compte.
+        if est_admin_pv or role_user.strip() in ROLES_VALIDATION_PV:
+            afficher_module_validation_admin(supabase, est_admin=est_admin_pv, peut_valider=True)
+        else:
+            st.subheader("🛡️ 3. Validation & Consultation des PVs")
+            st.warning("🔒 Accès réservé au responsable de chantier, au responsable de dossier "
+                       "et au chef de laboratoire.")
 
 
 # =========================================================
