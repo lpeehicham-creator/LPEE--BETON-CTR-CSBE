@@ -362,7 +362,23 @@ def show(supabase):
         )
         
     with col3:
-        centrale = st.text_input("Centrale à Béton", value="TG PREFA", key="saisie_centrale")
+        _centrales = projets_config.centrales_chantier(projet_id_actif)
+        if _centrales:
+            # Valeur déjà en mémoire (scan du BL, autre chantier) : on la fait
+            # correspondre à une centrale de ce chantier.
+            _val = st.session_state.get("saisie_centrale")
+            if _val is not None and _val not in _centrales:
+                def _cle(v):
+                    return "".join(x for x in str(v).upper() if x.isalnum())
+                _memes = [n for n in _centrales if _cle(_val) and (_cle(n) in _cle(_val) or _cle(_val) in _cle(n))]
+                if len(_memes) == 1:
+                    st.session_state["saisie_centrale"] = _memes[0]
+                else:
+                    del st.session_state["saisie_centrale"]
+                    st.warning(f"Centrale « {_val} » non reconnue sur ce chantier : vérifiez la sélection.")
+            centrale = st.selectbox("Centrale à Béton", _centrales, key="saisie_centrale")
+        else:
+            centrale = st.text_input("Centrale à Béton", value="TG PREFA", key="saisie_centrale")
         meteo = st.selectbox("Météo", ["Ensoleillé ☀️", "Nuageux ☁️", "Pluie 🌧️"], key="saisie_meteo")
         
         temp_beton = st.number_input("Température du Béton (°C)", value=20.0, step=0.1, format="%.1f", key="saisie_t_beton")
@@ -626,7 +642,14 @@ def show(supabase):
                                 idx_classe = classes_list.index(str(current_classe).strip())
                                 new_classe = st.selectbox("Classe", classes_list, index=idx_classe, key=f"edit_classe_{rec_id}")
                             
-                                new_centrale = st.text_input("Centrale à Béton", value=selected_item.get("centrale_beton", "TG PREFA"), key=f"edit_centrale_{rec_id}")
+                                _cur_centrale = str(selected_item.get("centrale_beton") or "").strip()
+                                _centr_edit = projets_config.centrales_chantier(projet_id_actif)
+                                if _centr_edit:
+                                    if _cur_centrale not in _centr_edit:
+                                        _centr_edit.append(_cur_centrale)  # valeur déjà enregistrée
+                                    new_centrale = st.selectbox("Centrale à Béton", _centr_edit, index=_centr_edit.index(_cur_centrale), key=f"edit_centrale_{rec_id}")
+                                else:
+                                    new_centrale = st.text_input("Centrale à Béton", value=_cur_centrale, key=f"edit_centrale_{rec_id}")
                             
                                 meteo_list = ["Ensoleillé ☀️", "Nuageux ☁️", "Pluie 🌧️"]
                                 current_meteo = selected_item.get("meteo", "Ensoleillé ☀️")
