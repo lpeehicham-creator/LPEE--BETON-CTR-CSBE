@@ -403,7 +403,8 @@ def generer_pv_excel(export_data, infos_header):
     ws.merge_cells("G8:H8")
     classe_beton_val = str(remplacer_na(infos_header.get("classe_beton"), "C35/45")).upper()
     ws["G8"] = classe_beton_val
-    format_cell(ws["G8"], font_bold, align_center)
+    # libellé long (classe + dosage + ciment) : réduit pour tenir dans la case
+    format_cell(ws["G8"], font_bold, Alignment(horizontal="center", vertical="center", shrink_to_fit=True))
 
     ws.merge_cells("A9:B9")
     ws["A9"] = remplacer_na(infos_header.get("centrale"), "Centrale à Béton")
@@ -572,11 +573,9 @@ def generer_pv_excel(export_data, infos_header):
     ws.merge_cells(f"B{next_row}:H{next_row}")
     obs_defaut = infos_header.get("observations") or "PERFORMANCES MECANIQUES A 28 JOURS SONT CONFORMES"
 
-    seuil_min = 35.0
-    for classe, seuil in [("C20/25", 20.0), ("C25/30", 25.0), ("C30/37", 30.0), ("C35/45", 35.0), ("C40/50", 40.0)]:
-        if classe in classe_beton_val:
-            seuil_min = seuil
-            break
+    # fck = 1er nombre de la classe (C30/37 TL350 CPJ45 -> 30) ; 35 si classe illisible
+    _m_classe = re.search(r"C\s*(\d{2})\s*/\s*\d{2}", classe_beton_val)
+    seuil_min = float(_m_classe.group(1)) if _m_classe else 35.0
 
     if str(infos_header.get("commentaire_pv") or "").strip().upper() == "AUCUN":
         formule_commentaires = ""  # PV sans commentaire (choix de l'utilisateur)
