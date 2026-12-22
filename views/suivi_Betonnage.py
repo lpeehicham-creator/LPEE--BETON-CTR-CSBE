@@ -333,13 +333,29 @@ def show(supabase):
         
         st.text_input("Durée de transport / attente (min)", value=f"{duree_minutes} min", disabled=True, key="saisie_duree")
         
-        _classes_base = list(scan_bl.CLASSES_BETON)
-        _classes_saisie = classes_beton_disponibles(_classes_base)
+        _betons_chantier = projets_config.libelles_betons(projet_id_actif)
+        if _betons_chantier:
+            _classes_saisie = _betons_chantier
+            _index_classe = 0
+            # Classe déjà en mémoire (scan du BL, autre chantier) : on la fait
+            # correspondre à un béton de ce chantier.
+            _val = st.session_state.get("saisie_classe")
+            if _val is not None and _val not in _classes_saisie:
+                _memes = [c for c in _classes_saisie if c.split()[0] == str(_val).split()[0]]
+                if _memes:
+                    st.session_state["saisie_classe"] = _memes[0]
+                else:
+                    del st.session_state["saisie_classe"]
+                    st.warning(f"La classe {_val} n'est pas prévue sur ce chantier : vérifiez la sélection.")
+        else:
+            # Aucun béton défini sur le chantier : liste générale, comme avant.
+            _classes_base = list(scan_bl.CLASSES_BETON)
+            _classes_saisie = classes_beton_disponibles(_classes_base)
+            _index_classe = _classes_saisie.index(str(_classes_base[0])) if _classes_base and str(_classes_base[0]) in _classes_saisie else 0
         classe_beton = st.selectbox(
-            "Classe", 
+            "Classe / dosage / ciment" if _betons_chantier else "Classe",
             _classes_saisie,
-            # la classe proposée par défaut reste celle d'origine (1re de la liste de base)
-            index=_classes_saisie.index(str(_classes_base[0])) if _classes_base and str(_classes_base[0]) in _classes_saisie else 0,
+            index=_index_classe,
             key="saisie_classe"
         )
         
@@ -598,9 +614,13 @@ def show(supabase):
                             
                                 current_classe = selected_item.get("classe_beton") or "C25/30"
                                 # la classe déjà enregistrée est toujours proposée (elle ne change pas par erreur)
-                                classes_list = classes_beton_disponibles(
-                                    ["C25/30", "C30/37", "C35/45", "C40/50", "C45/55","C55/67"], current_classe
-                                )
+                                classes_list = list(projets_config.libelles_betons(projet_id_actif))
+                                if not classes_list:
+                                    classes_list = classes_beton_disponibles(
+                                        ["C25/30", "C30/37", "C35/45", "C40/50", "C45/55", "C50/60", "C55/67"]
+                                    )
+                                if str(current_classe).strip() not in classes_list:
+                                    classes_list.append(str(current_classe).strip())
                                 idx_classe = classes_list.index(str(current_classe).strip())
                                 new_classe = st.selectbox("Classe", classes_list, index=idx_classe, key=f"edit_classe_{rec_id}")
                             
