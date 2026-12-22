@@ -1627,6 +1627,22 @@ elif page == "Mon équipe" and current_role == "responsable_chantier":
         else:
           st.error(f"❌ {msg}")
 
+    # ---------------- Compte existant ----------------
+    _existants = projets_config.comptes_a_ajouter(supabase, pid_eq)
+    if _existants:
+      st.markdown("---")
+      st.subheader("🔗 Ajouter un compte existant à ce chantier")
+      st.caption("La personne garde son mot de passe, son rôle et ses autres chantiers.")
+      sel_ex = st.selectbox("Compte", _existants, key=f"select_existant_{pid_eq}")
+      if st.button("Donner accès à ce chantier", key=f"btn_existant_{pid_eq}"):
+        ok, msg = projets_config.ajouter_compte_existant(supabase, sel_ex, pid_eq)
+        if ok:
+          st.session_state["users_db"] = load_users()
+          st.session_state["flash_equipe"] = f"✅ {msg}"
+          st.rerun()
+        else:
+          st.error(f"❌ {msg}")
+
     # ---------------- Modifier / retirer ----------------
     _gerables_m = [m for m in membres if m["gerable"]]
     if _gerables_m:
