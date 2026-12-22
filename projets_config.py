@@ -102,7 +102,7 @@ def nettoyer_betons(brut):
         if not isinstance(e, dict):
             continue
         b = {k: str(e.get(k) or "").strip() for k in ("classe", "dosage", "ciment")}
-        if b["classe"] in CLASSES_BETON_CHANTIER and b["dosage"] and b["ciment"] and b not in res:
+        if b["classe"] in CLASSES_BETON_CHANTIER and b not in res:  # seule la classe est obligatoire
             res.append(b)
     return sorted(res, key=lambda b: CLASSES_BETON_CHANTIER.index(b["classe"]))
 
@@ -111,7 +111,7 @@ def editeur_betons(existants, cle):
     """Tableau de choix des bétons. Renvoie les lignes saisies (non validées)."""
     st.markdown("**🧱 Bétons du chantier** — Classe, dosage et type de ciment")
     st.caption(
-        "Cochez les bétons utilisés, puis saisissez le dosage (kg/m³) et le ciment. "
+        "Cochez les bétons utilisés. Le dosage (kg/m³) et le ciment sont facultatifs. "
         "Pour un 2e dosage d'une même classe, ajoutez une ligne en bas du tableau."
     )
     existants = existants or []
@@ -135,10 +135,8 @@ def editeur_betons(existants, cle):
 def valider_betons(lignes):
     """(liste des bétons cochés, message d'erreur ou None)."""
     choisis = [x for x in (lignes or []) if x.get("utiliser")]
-    for x in choisis:
-        if not all(str(x.get(k) or "").strip() for k in ("classe", "dosage", "ciment")):
-            return [], (f"Béton {x.get('classe') or '?'} coché : saisissez la classe, "
-                        "le dosage et le type de ciment.")
+    if any(not str(x.get("classe") or "").strip() for x in choisis):
+        return [], "Béton coché sans classe : choisissez la classe."
     return nettoyer_betons(choisis), None
 
 
@@ -147,7 +145,7 @@ def libelle_beton(b):
     dosage = b["dosage"]
     if dosage.isdigit():
         dosage = f"TL{dosage}"
-    return f"{b['classe']} {dosage} {b['ciment']}"
+    return " ".join(x for x in (b["classe"], dosage, b["ciment"]) if x)
 
 
 def libelles_betons(projet_id=None):
