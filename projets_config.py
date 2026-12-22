@@ -976,6 +976,38 @@ def rattacher_compte(supabase, username, projet_id):
     return True, f"{username} a maintenant accès à ce chantier."
 
 
+def comptes_a_ajouter(supabase, projet_id):
+    """Comptes existants que l'appelant peut ajouter à ce chantier : ceux qui
+    sont déjà sur un de ses chantiers, ou sur aucun. Un compte utilisé
+    uniquement chez un autre responsable reste réservé à l'administrateur."""
+    user, err = _verifier_gestion(projet_id)
+    if err:
+        return []
+    gerables = set(projets_gerables(user))
+    try:
+        res = supabase.table("app_users").select("username, role, projets_autorises").execute()
+    except Exception:
+        return []
+    noms = []
+    for row in res.data or []:
+        projets = set(_liste_projets_texte(row.get("projets_autorises")))
+        if (row.get("role") in ROLES_EQUIPE_AJOUT and row["username"] != user.get("username")
+                and projet_id not in projets and (not projets or projets & gerables)):
+            noms.append(row["username"])
+    return sorted(noms)
+
+
+def ajouter_compte_existant(supabase, username, projet_id):
+    """Ajoute ce chantier aux accès d'un compte existant (mot de passe et rôle
+    inchangés, autres chantiers conservés). Retourne (ok, message)."""
+    if username not in comptes_a_ajouter(supabase, projet_id):
+        return False, "Ce compte ne peut pas être ajouté : demandez à un administrateur."
+    ok, err = attribuer_acces(supabase, username, projet_id)
+    if not ok:
+        return False, f"Erreur Supabase : {err}"
+    return True, f"{username} a maintenant accès à ce chantier."
+
+
 def _compte_gerable(supabase, username, exclusif):
     """(compte, erreur) : compte à rôle d'équipe, différent de l'appelant ;
     si `exclusif`, doit appartenir uniquement à des chantiers gérés par l'appelant."""
