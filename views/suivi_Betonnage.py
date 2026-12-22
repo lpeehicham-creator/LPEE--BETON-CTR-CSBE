@@ -344,6 +344,8 @@ def show(supabase):
                 _memes = [c for c in _classes_saisie if c.split()[0] == str(_val).split()[0]]
                 if _memes:
                     st.session_state["saisie_classe"] = _memes[0]
+                    if len(_memes) > 1:
+                        st.warning(f"Plusieurs bétons {_val.split()[0]} sur ce chantier : vérifiez le dosage et le ciment.")
                 else:
                     del st.session_state["saisie_classe"]
                     st.warning(f"La classe {_val} n'est pas prévue sur ce chantier : vérifiez la sélection.")
