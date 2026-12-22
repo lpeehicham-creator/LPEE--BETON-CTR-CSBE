@@ -33,7 +33,7 @@ import streamlit as st
 # Les modèles évoluent vite : on peut les imposer avec les secrets ci-dessus.
 MODELES_RAPIDES_DEFAUT = ("gemini-3.8-flash", "gemini-3.5-flash")
 MODELES_RENFORCE_DEFAUT = ("gemini-3.1-pro-preview", "gemini-3.8-flash")
-CLASSES_BETON = ["C25/30", "C30/37", "C35/45", "C40/50", "C45/55"]
+CLASSES_BETON = ["C25/30", "C30/37", "C35/45", "C40/50", "C45/55", "C20/25", "C50/60", "C55/67"]
 TAILLE_MAX_IMAGE_OCTETS = 20 * 1024 * 1024
 COTE_MAX_PIXELS = 2048
 MAX_SCANS_PAR_SESSION = 30
