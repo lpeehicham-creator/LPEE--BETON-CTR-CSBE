@@ -1285,6 +1285,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
                     f"{x['nom']} ({x['fonction']})" for x in _reg[p].get("signataires", [])
                 ) or "-",
                 "Bétons": " | ".join(projets_config.libelles_betons(p)) or "-",
+                "Centrales": " | ".join(projets_config.centrales_chantier(p)) or "-",
                 "Créé par": _reg[p].get("cree_par") or "-",
             }
             for p in _mes
@@ -1346,6 +1347,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
       )
       signataires_ch.append({"nom": _nom_s, "fonction": _fct_s})
     betons_ch = projets_config.editeur_betons([], "betons_new")
+    centrales_ch = projets_config.editeur_centrales([], "centrales_new")
     submit_ch = st.form_submit_button("Créer le chantier", type="primary")
     if submit_ch:
       if current_role != "admin" and not projets_config.compte_en_base(supabase, current_username):
@@ -1360,6 +1362,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
             num_reception_depart=num_depart_ch,
             logo=(logo_ch.getvalue() if logo_ch else None),
             betons=betons_ch,
+            centrales=centrales_ch,
         )
         if not ok:
           st.error(f"❌ {resultat}")
@@ -1451,6 +1454,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
         )
         signataires_m.append({"nom": _nom_s, "fonction": _fct_s})
       betons_m = projets_config.editeur_betons(info_mod.get("betons"), f"betons_m_{pid_mod}")
+      centrales_m = projets_config.editeur_centrales(info_mod.get("centrales"), f"centrales_m_{pid_mod}")
       st.caption(f"Identifiant interne (non modifiable) : `{pid_mod}`")
       submit_m = st.form_submit_button("Enregistrer les modifications")
       if submit_m:
@@ -1461,6 +1465,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
             logo=(logo_m.getvalue() if logo_m else None),
             supprimer_logo=bool(suppr_logo_m),
             betons=betons_m,
+            centrales=centrales_m,
         )
         if ok_m:
           try:
@@ -1478,6 +1483,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
                     "type_labo": info_mod.get("type_labo") or projets_config.TYPE_LABO_DEFAUT,
                     "signataires": info_mod.get("signataires") or [],
                     "betons": info_mod.get("betons") or [],
+                    "centrales": info_mod.get("centrales") or [],
                 },
                 nouvelles_valeurs={
                     "nom": nom_m.strip(), "client": client_m.strip(),
@@ -1487,6 +1493,7 @@ elif page == "Chantiers" and current_role in projets_config.ROLES_CREATEURS_PROJ
                     "type_labo": type_labo_m,
                     "signataires": projets_config.nettoyer_signataires(signataires_m),
                     "betons": projets_config.valider_betons(betons_m)[0],
+                    "centrales": centrales_m,
                 },
             )
           except Exception:
