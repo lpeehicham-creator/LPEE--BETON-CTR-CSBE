@@ -823,9 +823,9 @@ def attribuer_acces(supabase, username, projet_id):
 ROLES_EQUIPE = {
     "laboratoire": "Technicien(ne) laboratoire (essais + bétonnage)",
     "coordinateur_essais": "Coordinateur(trice) des essais (mêmes accès qu'un(e) technicien(ne) laboratoire)",
-    "responsable_dossier": "Responsable de dossier (mêmes accès qu'un(e) technicien(ne) laboratoire)",
+    "responsable_dossier": "Responsable de dossier (technicien(ne) laboratoire + validation des PV)",
     "ingenieur_dossier": "L'ingénieur(e) chargé(e) de dossier (mêmes accès qu'un(e) technicien(ne) laboratoire)",
-    "chef_laboratoire": "Chef(fe) du laboratoire (mêmes accès qu'un(e) technicien(ne) laboratoire)",
+    "chef_laboratoire": "Chef(fe) du laboratoire (technicien(ne) laboratoire + validation des PV)",
     "restricted_betonnage": "Opérateur(trice) bétonnage (saisie du suivi de bétonnage)",
     "user": "Consultation (lecture seule)",
 }
