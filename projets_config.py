@@ -81,6 +81,81 @@ def nettoyer_signataires(brut):
     return res[:MAX_SIGNATAIRES]
 
 
+# ------------------------------------------------------------------------------
+# BÉTONS UTILISÉS SUR LE CHANTIER (classe + dosage + type de ciment)
+# ------------------------------------------------------------------------------
+CLASSES_BETON_CHANTIER = (
+    "C20/25", "C25/30", "C30/37", "C35/45", "C40/50", "C45/55", "C50/60", "C55/67",
+)
+
+
+def nettoyer_betons(brut):
+    """Liste [{"classe", "dosage", "ciment"}] valide, sans doublon.
+    Accepte une liste ou un JSON sous forme de texte."""
+    if isinstance(brut, str):
+        try:
+            brut = json.loads(brut)
+        except Exception:
+            return []
+    res = []
+    for e in brut if isinstance(brut, list) else []:
+        if not isinstance(e, dict):
+            continue
+        b = {k: str(e.get(k) or "").strip() for k in ("classe", "dosage", "ciment")}
+        if b["classe"] in CLASSES_BETON_CHANTIER and b["dosage"] and b["ciment"] and b not in res:
+            res.append(b)
+    return sorted(res, key=lambda b: CLASSES_BETON_CHANTIER.index(b["classe"]))
+
+
+def editeur_betons(existants, cle):
+    """Tableau de choix des bétons. Renvoie les lignes saisies (non validées)."""
+    st.markdown("**🧱 Bétons du chantier** — Classe, dosage et type de ciment")
+    st.caption(
+        "Cochez les bétons utilisés, puis saisissez le dosage (kg/m³) et le ciment. "
+        "Pour un 2e dosage d'une même classe, ajoutez une ligne en bas du tableau."
+    )
+    existants = existants or []
+    lignes = [{"utiliser": True, **b} for b in existants]
+    deja = {b["classe"] for b in existants}
+    lignes += [{"utiliser": False, "classe": c, "dosage": "", "ciment": ""}
+               for c in CLASSES_BETON_CHANTIER if c not in deja]
+    lignes.sort(key=lambda x: CLASSES_BETON_CHANTIER.index(x["classe"]))
+    return st.data_editor(
+        lignes, key=cle, num_rows="dynamic", hide_index=True, use_container_width=True,
+        column_config={
+            "utiliser": st.column_config.CheckboxColumn("Utiliser", default=True),
+            "classe": st.column_config.SelectboxColumn(
+                "Classe", options=list(CLASSES_BETON_CHANTIER), required=True),
+            "dosage": st.column_config.TextColumn("Dosage (kg/m³)"),
+            "ciment": st.column_config.TextColumn("Type de ciment"),
+        },
+    )
+
+
+def valider_betons(lignes):
+    """(liste des bétons cochés, message d'erreur ou None)."""
+    choisis = [x for x in (lignes or []) if x.get("utiliser")]
+    for x in choisis:
+        if not all(str(x.get(k) or "").strip() for k in ("classe", "dosage", "ciment")):
+            return [], (f"Béton {x.get('classe') or '?'} coché : saisissez la classe, "
+                        "le dosage et le type de ciment.")
+    return nettoyer_betons(choisis), None
+
+
+def libelle_beton(b):
+    """Ex. « C30/37 TL350 CPJ45 » (valeur enregistrée dans `classe_beton`)."""
+    dosage = b["dosage"]
+    if dosage.isdigit():
+        dosage = f"TL{dosage}"
+    return f"{b['classe']} {dosage} {b['ciment']}"
+
+
+def libelles_betons(projet_id=None):
+    """Bétons définis pour le chantier ([] si aucun)."""
+    pid = projet_id or projet_actif(st.session_state.get("user") or {})
+    return [libelle_beton(b) for b in (get_projets().get(pid) or {}).get("betons") or []]
+
+
 # ==============================================================================
 # REGISTRE DES PROJETS (table Supabase `projets`)
 # ==============================================================================
@@ -107,6 +182,7 @@ def charger_projets(supabase, force=False):
                     "type_labo": row.get("type_labo") or "",
                     "intitule": row.get("intitule") or "",
                     "signataires": nettoyer_signataires(row.get("signataires")),
+                    "betons": nettoyer_betons(row.get("betons")),
                     "cree_par": row.get("cree_par"),
                 }
     except Exception:
@@ -139,7 +215,7 @@ def _slug_projet(nom):
     return s[:40]
 
 
-def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", signataires=None, ref_pv="", type_labo="", num_reception_depart=None, logo=None):
+def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", signataires=None, ref_pv="", type_labo="", num_reception_depart=None, logo=None, betons=None):
     """Crée un chantier. Retourne (True, projet_id) ou (False, message).
     Réservé aux rôles admin / responsable_chantier (vérifié ici, pas
     seulement dans l'interface)."""
@@ -160,6 +236,9 @@ def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", s
     if not signataires:
         return False, ("Indiquez au moins une personne qui signe les PV "
                        "(nom et fonction).")
+    betons, err_betons = valider_betons(betons)
+    if err_betons:
+        return False, err_betons
     pid = _slug_projet(nom)
     if not pid:
         return False, "Nom de chantier invalide."
@@ -180,6 +259,8 @@ def creer_projet(supabase, nom, client, createur, num_dossier="", intitule="", s
         ligne = {"id": pid, "nom": nom, "client": client, "num_dossier": num_dossier,
                  "cree_par": createur, "actif": True}
         ligne["signataires"] = signataires
+        if betons:  # colonne `betons` (jsonb)
+            ligne["betons"] = betons
         if intitule:  # colonne facultative : n'est envoyée que si renseignée
             ligne["intitule"] = intitule
         if ref_pv:  # colonne facultative `ref_pv` (préfixe du « RE N° » des PV)
@@ -529,6 +610,9 @@ def peut_supprimer_projet(user_info, projet_id):
 
 def _msg_erreur_projets(e):
     txt = str(e)
+    if "betons" in txt:
+        return ("Colonne manquante dans la table `projets` : exécutez le script "
+                f"ajout_betons_projets.sql dans Supabase. ({txt})")
     if "signataires" in txt or "intitule" in txt or "num_dossier" in txt or "ref_pv" in txt or "type_labo" in txt or "num_reception_depart" in txt or "logo_chantier" in txt:
         return ("Colonne manquante dans la table `projets` : exécutez le script "
                 f"ajout_table_projets.sql dans Supabase. ({txt})")
@@ -540,7 +624,7 @@ def _projet_en_base(supabase, projet_id):
     return bool(res.data)
 
 
-def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", signataires=None, ref_pv=None, type_labo=None, num_reception_depart=None, logo=None, supprimer_logo=False):
+def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", signataires=None, ref_pv=None, type_labo=None, num_reception_depart=None, logo=None, supprimer_logo=False, betons=None):
     """Modifie nom, client et N° de dossier. L'identifiant ne change jamais
     (les données y sont rattachées). Retourne (ok, message)."""
     user = st.session_state.get("user") or {}
@@ -557,6 +641,10 @@ def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", 
         if not signataires:
             return False, ("Indiquez au moins une personne qui signe les PV "
                            "(nom et fonction).")
+    if betons is not None:  # None = inchangé
+        betons, err_betons = valider_betons(betons)
+        if err_betons:
+            return False, err_betons
     try:
         if not _projet_en_base(supabase, projet_id):
             return False, ("Ce chantier n'est pas enregistré dans la table `projets` "
@@ -567,6 +655,9 @@ def modifier_projet(supabase, projet_id, nom, client, num_dossier, intitule="", 
         if signataires is not None and signataires != (
                 (get_projets().get(projet_id) or {}).get("signataires") or []):
             valeurs["signataires"] = signataires
+        if betons is not None and betons != (
+                (get_projets().get(projet_id) or {}).get("betons") or []):
+            valeurs["betons"] = betons or None
         if ref_pv is not None:
             ref_pv = (ref_pv or "").strip()
             if ref_pv != ((get_projets().get(projet_id) or {}).get("ref_pv") or ""):
